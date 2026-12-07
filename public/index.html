@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>3D Coin Race</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: #101827; }
+    canvas { display: block; }
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      padding: 12px 16px;
+      color: white;
+      background: #101827;
+      border: 1px solid #52647d;
+      border-radius: 8px;
+      font: 16px system-ui;
+    }
+  </style>
+</head>
+<body>
+  <div id="hud">Connecting…</div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module">
+    import * as THREE from "/three/three.module.js";
+
+    const socket = io();
+    const hud = document.querySelector("#hud");
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#101827");
+
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+    camera.position.set(0, 25, 21);
+    camera.lookAt(0, 0, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    document.body.appendChild(renderer.domElement);
+
+    function resize() {
+      renderer.setSize(innerWidth, innerHeight);
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+    }
+
+    resize();
+    window.addEventListener("resize", resize);
+
+    const grid = new THREE.GridHelper(20, 20, 0x59718e, 0x34455e);
+    scene.add(grid);
+
+    const coin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.4, 0.4, 0.15, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffcc33 })
+    );
+    coin.rotation.x = Math.PI / 2;
+    coin.visible = false;
+    scene.add(coin);
+
+    const cubeGeometry = new THREE.BoxGeometry(1, 1, 1);
+    const blue = new THREE.MeshNormalMaterial();
+    const pink = new THREE.MeshBasicMaterial({ color: 0xff5894 });
+    const cubes = new Map();
+
+    socket.on("state", ({ players, coin: coinPosition }) => {
+      for (const [id, player] of Object.entries(players)) {
+        if (!cubes.has(id)) {
+          const cube = new THREE.Mesh(cubeGeometry, id === socket.id ? blue : pink);
+          cubes.set(id, cube);
+          scene.add(cube);
+        }
+
+        cubes.get(id).position.set(player.x, 0.5, player.z);
+      }
+
+      for (const [id, cube] of cubes) {
+        if (!Object.hasOwn(players, id)) {
+          scene.remove(cube);
+          cubes.delete(id);
+        }
+      }
+
+      coin.position.set(coinPosition.x, 0.6, coinPosition.z);
+      coin.visible = true;
+
+      const score = players[socket.id]?.score ?? 0;
+      hud.textContent = `WASD to race | Your score: ${score} | Players: ${cubes.size}`;
+    });
+
+    socket.on("disconnect", () => {
+      hud.textContent = "Disconnected. Reconnecting…";
+    });
+
+    const keys = new Set();
+    window.addEventListener("keydown", (event) => {
+      keys.add(event.key.toLowerCase());
+    });
+    window.addEventListener("keyup", (event) => {
+      keys.delete(event.key.toLowerCase());
+    });
+    window.addEventListener("blur", () => keys.clear());
+
+    setInterval(() => {
+      if (!socket.connected) return;
+      const direction = ["w", "a", "s", "d"].find((key) => keys.has(key));
+      if (direction) socket.emit("move", direction);
+    }, 33);
+
+    renderer.setAnimationLoop(() => {
+      coin.rotation.y += 0.035;
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
