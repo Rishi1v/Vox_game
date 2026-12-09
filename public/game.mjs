@@ -1,3 +1,4 @@
+import { move, STEP_MS } from "./movement.mjs";
 import * as THREE from "./three/three.module.js";
 const arena = document.querySelector("#arena");
 const notice = document.querySelector("#notice");
@@ -52,16 +53,37 @@ function start(renderer) {
 
   const timer = document.querySelector("#timer");
   const label = document.querySelector("#phase");
+  let currentRound;
+  let racing = false;
+  let sequence = 0;
+  let pending = [];
+  let inputTime = 0;
+  let authority;
+  const predicted = { x: 0, z: 0 };
+
   function offline() {
+    racing = false;
+    currentRound = undefined;
+    authority = undefined;
+    pending = [];
+    inputTime = 0;
     notice.hidden = false;
-    notice.textContent = "Arena offline. Reconnecting…";
+    notice.textContent = "Arena offline. Reconnecting.";
     label.textContent = "OFFLINE";
     timer.textContent = "--";
   }
   socket.on("disconnect", offline);
   socket.on("connect_error", offline);
   let standings = "";
-  socket.on("state", ({ roster, coin: position, phase, seconds }) => {
+  socket.on("state", ({ roster, coin: position, phase, round, seconds }) => {
+    if (round !== currentRound || phase !== "race") {
+      pending = [];
+      inputTime = 0;
+    }
+    currentRound = round;
+    racing = phase === "race";
+    authority = roster.find((player) => player.id === socket.id);
+    if (authority) pending = pending.filter((command) => command.sequence > authority.ack);
     const active = new Set();
     for (const { id, x, z } of roster) {
       active.add(id);
@@ -125,17 +147,34 @@ function start(renderer) {
       button.addEventListener(type, (event) => touches.delete(event.pointerId));
     }
   }
-  setInterval(() => {
-    if (socket.connected) socket.volatile.emit("input", [...new Set([...keys, ...touches.values()])]);
-  }, 50);
   let previousFrame;
   renderer.setAnimationLoop((time) => {
     const elapsed = Math.min((time - (previousFrame ?? time)) / 1000, 0.1);
     previousFrame = time;
+    const held = [...new Set([...keys, ...touches.values()])];
+    const canMove = socket.connected && racing && authority;
+    if (canMove && held.length && pending.length < 24) {
+      inputTime += Math.min(elapsed * 1000, STEP_MS * 2);
+      while (inputTime >= STEP_MS && pending.length < 24) {
+        inputTime -= STEP_MS;
+        const command = { round: currentRound, sequence: ++sequence, keys: held };
+        pending.push(command);
+        socket.emit("input", command);
+      }
+    } else {
+      inputTime = 0;
+    }
     const blend = 1 - Math.exp(-32 * elapsed);
     coin.rotation.set(time * 0.001, time * 0.002, 0);
     coin.position.y = 0.73 + 0.15 * Math.sin(time * 0.005);
-    for (const { model, target } of racers.values()) {
+    for (const [id, { model, target }] of racers) {
+      if (id === socket.id && canMove) {
+        Object.assign(predicted, { x: authority.x, z: authority.z });
+        for (const command of pending) move(predicted, command.keys);
+        if (held.length && pending.length < 24) move(predicted, held, inputTime / STEP_MS);
+        model.position.set(predicted.x, target.y, predicted.z);
+        continue;
+      }
       if (model.position.distanceToSquared(target) > 9) model.position.copy(target);
       else model.position.lerp(target, blend);
     }
