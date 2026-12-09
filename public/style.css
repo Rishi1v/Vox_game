@@ -1,0 +1,35 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #101412; color: #f2f4e9; font: 15px system-ui, sans-serif; }
+main { max-width: 1250px; margin: auto; padding: 24px; display: grid; gap: 14px; grid-template-columns: minmax(0,1fr) 260px; }
+header, footer { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+h1 { margin: 0; font-size: clamp(36px,7vw,72px); line-height: .9; letter-spacing: -.09em; }
+h1 span, .clock strong { color: #d8ff59; }
+header p { margin: 8px 0 0; letter-spacing: .15em; font-size: 12px; }
+.clock { text-align: right; }
+.clock strong { font: bold 36px monospace; }
+#arena { position: relative; min-height: 360px; height: min(66vh,660px); border: 1px solid #3a4b3e; border-radius: 15px; overflow: hidden; background: #171f1b; }
+canvas { display: block; }
+#notice { position: absolute; z-index: 1; inset: 16px 16px auto; text-align: center; background: #0f1712eb; padding: 12px; border-radius: 8px; pointer-events: none; }
+aside { min-width: 0; border: 1px solid #3a4b3e; border-radius: 15px; padding: 16px; background: #1a211c; }
+h2 { font-size: 16px; margin: 24px 0 12px; }
+label { display: block; margin-bottom: 6px; }
+form div { display: flex; gap: 6px; }
+input, button { font: inherit; border-radius: 6px; border: 1px solid #526454; padding: 8px; }
+input { width: 100%; min-width: 0; color: inherit; background: #101611; }
+button { background: #d8ff59; color: #151c07; font-weight: 700; cursor: pointer; }
+ol { padding-left: 26px; margin: 0; }
+li { padding: 7px 0; overflow-wrap: anywhere; }
+li strong { float: right; margin-left: 8px; }
+.self { color: #d8ff59; }
+footer { color: #bcc8bb; flex-wrap: wrap; }
+kbd { color: white; border: 1px solid #67786a; border-radius: 4px; padding: 2px 4px; }
+.pad { display: none; }
+@media (max-width: 700px) {
+  main { padding: 12px; grid-template-columns: minmax(0,1fr); }
+  #arena { height: 48vh; min-height: 260px; }
+  aside { grid-row: 4; }
+}
+@media (pointer: coarse) {
+  .pad { grid-column: 1 / -1; grid-row: 3; display: flex; gap: 8px; justify-content: center; }
+  .pad button { min-width: 48px; min-height: 44px; touch-action: none; }
+}
